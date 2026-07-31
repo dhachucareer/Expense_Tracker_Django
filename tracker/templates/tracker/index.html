@@ -1,0 +1,745 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Premium Expense Tracker & Inflation Insights</title>
+    <!-- Google Fonts: Outfit -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- html2pdf bundle for PDF generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <link rel="stylesheet" href="{% static 'style.css' %}?v=1.2">
+</head>
+
+<body>
+    <!-- Glow Background Effects -->
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+
+    <!-- Mobile Header -->
+    <div class="mobile-header">
+        <div class="mobile-logo">
+            <i class="fa-solid fa-chart-line"></i>
+            <span>ExpenseTracker</span>
+        </div>
+        <button class="menu-toggle" onclick="toggleMobileSidebar()">
+            <i class="fa-solid fa-bars"></i>
+        </button>
+    </div>
+
+    <!-- Complete App Layout -->
+    <div class="app-layout">
+        <!-- Sidebar Navigation (Matching all expenses.py options) -->
+        <aside class="sidebar" id="app-sidebar">
+            <div class="sidebar-header">
+                <div class="logo">
+                    <i class="fa-solid fa-chart-line"></i>
+                    <span>ExpenseTracker</span>
+                </div>
+            </div>
+
+            <ul class="sidebar-menu">
+                <li class="menu-item active" id="menu-dashboard" onclick="switchView('dashboard')">
+                    <i class="fa-solid fa-gauge"></i>
+                    <span>Dashboard & Analytics</span>
+                </li>
+
+                <!-- Finance Management Collapsible Category -->
+                <li class="menu-category-header" onclick="toggleSubMenu('finance-submenu')">
+                    <div class="menu-cat-title">
+                        <i class="fa-solid fa-wallet"></i>
+                        <span>Finance Management</span>
+                    </div>
+                    <i class="fa-solid fa-chevron-down submenu-arrow" id="arrow-finance-submenu"></i>
+                </li>
+
+                <div class="submenu" id="finance-submenu">
+                    <li class="menu-item sub-item" id="menu-add-expense" onclick="switchView('add-expense')">
+                        <i class="fa-solid fa-circle-plus"></i>
+                        <span>1. Add Expense</span>
+                    </li>
+                    <li class="menu-item sub-item" id="menu-delete-expense" onclick="switchView('delete-expense')">
+                        <i class="fa-solid fa-trash-can"></i>
+                        <span>2. Delete Expense</span>
+                    </li>
+                    <li class="menu-item sub-item" id="menu-history" onclick="switchView('history')">
+                        <i class="fa-solid fa-clock-rotate-left"></i>
+                        <span>3. View & Search</span>
+                    </li>
+                    <li class="menu-item sub-item" id="menu-category-report" onclick="switchView('category-report')">
+                        <i class="fa-solid fa-chart-pie"></i>
+                        <span>4. Category Report</span>
+                    </li>
+                    <li class="menu-item sub-item" id="menu-monthly-report" onclick="switchView('monthly-report')">
+                        <i class="fa-solid fa-calendar-days"></i>
+                        <span>5. Monthly Report</span>
+                    </li>
+                    <li class="menu-item sub-item" id="menu-comparison" onclick="switchView('comparison')">
+                        <i class="fa-solid fa-scale-unbalanced"></i>
+                        <span>6. Monthly Comparison</span>
+                    </li>
+                </div>
+
+                <!-- Borrow Management Collapsible Category -->
+                <li class="menu-category-header" onclick="toggleSubMenu('borrow-submenu')">
+                    <div class="menu-cat-title">
+                        <i class="fa-solid fa-hand-holding-dollar"></i>
+                        <span>Borrow Management</span>
+                    </div>
+                    <i class="fa-solid fa-chevron-down submenu-arrow" id="arrow-borrow-submenu"></i>
+                </li>
+
+                <div class="submenu" id="borrow-submenu">
+                    <li class="menu-item sub-item" id="menu-borrowed" onclick="switchView('borrowed')">
+                        <i class="fa-solid fa-hand-holding-dollar"></i>
+                        <span>1. Borrowed</span>
+                    </li>
+                    <li class="menu-item sub-item" id="menu-lend" onclick="switchView('lend')">
+                        <i class="fa-solid fa-hand-holding-hand"></i>
+                        <span>2. Lend</span>
+                    </li>
+                    <li class="menu-item sub-item" id="menu-update-borrow" onclick="switchView('update-borrow')">
+                        <i class="fa-solid fa-pen-to-square"></i>
+                        <span>3. Update Status</span>
+                    </li>
+                </div>
+            </ul>
+
+            <button class="refresh-btn" onclick="exportExpensesPDF()" style="background: linear-gradient(135deg, var(--accent-rose), #e11d48); border-color: rgba(244, 63, 94, 0.3);">
+                <i class="fa-solid fa-file-pdf"></i>
+                Export PDF
+            </button>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+
+            <!-- VIEW: DASHBOARD & ANALYTICS (Choice 7: Expense Analytics / Choice 4: Total Expense) -->
+            <div id="view-dashboard" class="page-view active">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+                    <h1 style="margin-bottom: 0;">Dashboard & Analytics</h1>
+                    <button class="btn" onclick="openQuickAddModal()" style="padding: 0.7rem 0.85rem; font-size: 0.85rem; font-weight: 600; background: linear-gradient(135deg, var(--accent-purple), #7c3aed); border-radius: 10px; box-shadow: 0 2px 10px rgba(168, 85, 247, 0.25);">
+                        <i class="fa-solid fa-plus"></i> Add Expense
+                    </button>
+                </div>
+
+                <!-- Stats Cards (Fully mapping Choice 7: Analytics + Choice 4: Total) -->
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-icon purple">
+                            <i class="fa-solid fa-indian-rupee-sign"></i>
+                        </div>
+                        <div class="stat-info">
+                            <span class="stat-label">Total Expense</span>
+                            <span class="stat-value" id="stat-total">₹0.00</span>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon blue">
+                            <i class="fa-solid fa-receipt"></i>
+                        </div>
+                        <div class="stat-info">
+                            <span class="stat-label">Total Records</span>
+                            <span class="stat-value" id="stat-count">0</span>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon emerald">
+                            <i class="fa-solid fa-calculator"></i>
+                        </div>
+                        <div class="stat-info">
+                            <span class="stat-label">Average Expense</span>
+                            <span class="stat-value" id="stat-avg">₹0.00</span>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon rose">
+                            <i class="fa-solid fa-circle-chevron-up"></i>
+                        </div>
+                        <div class="stat-info">
+                            <span class="stat-label">Highest Expense</span>
+                            <span class="stat-value" id="stat-highest"
+                                style="font-size: 1.15rem; font-weight: 700; margin-top: 5px;">₹0.00</span>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon emerald"
+                            style="background: rgba(16, 185, 129, 0.15); color: var(--accent-emerald);">
+                            <i class="fa-solid fa-circle-chevron-down"></i>
+                        </div>
+                        <div class="stat-info">
+                            <span class="stat-label">Lowest Expense</span>
+                            <span class="stat-value" id="stat-lowest"
+                                style="font-size: 1.15rem; font-weight: 700; margin-top: 5px;">₹0.00</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Dashboard Visual Grid: Compact Overview & Monthly Spending Chart -->
+                <div class="reports-grid" style="margin-top: 1.5rem;">
+                    <div class="glass-card" style="padding: 1.25rem;">
+                        <h2 class="card-title" style="font-size: 1.1rem; margin-bottom: 0.5rem;">
+                            <i class="fa-solid fa-chart-line"></i> Overview
+                        </h2>
+                        <p style="color: var(--text-secondary); font-size: 0.88rem; line-height: 1.5;">
+                            Quick financial summary of daily expenses, category breakdowns, and real-time price tracking insights.
+                        </p>
+                    </div>
+
+                    <div class="glass-card" style="padding: 1.25rem;">
+                        <h2 class="card-title" style="font-size: 1.1rem; margin-bottom: 1rem;">
+                            <i class="fa-solid fa-calendar-days"></i> Monthly Spending Breakdown
+                        </h2>
+                        <div id="dashboard-monthly-chart-container">
+                            <!-- Monthly Spending Bars injected dynamically -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW: ADD/EDIT EXPENSE (Choice 1: Add Expense / Choice 6: Update Expense) -->
+            <div id="view-add-expense" class="page-view">
+                <h1>1. Add Expense</h1>
+                <div class="glass-card" style="max-width: 600px; margin: 0 auto;">
+                    <h2 class="card-title" id="form-title-text">
+                        <i class="fa-solid fa-circle-plus"></i> Add Expense
+                    </h2>
+
+                    <form id="expense-form" onsubmit="handleFormSubmit(event)">
+                        <input type="hidden" id="edit-id">
+
+                        <div class="form-group">
+                            <label for="expense-date">Date</label>
+                            <input type="date" id="expense-date" class="input-control" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="expense-category">Category</label>
+                            <input type="text" id="expense-category" class="input-control"
+                                placeholder="e.g. Groceries, Entertainment" list="categories-list" required>
+                            <datalist id="categories-list"></datalist>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="expense-description">Description</label>
+                            <input type="text" id="expense-description" class="input-control"
+                                placeholder="e.g. Milk & Eggs" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="expense-shop-name">Shop Name / Provider</label>
+                            <input type="text" id="expense-shop-name" class="input-control"
+                                placeholder="e.g. Reliance Fresh, Amazon, Local Store">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="expense-amount">Amount (₹)</label>
+                            <input type="number" id="expense-amount" class="input-control" min="1"
+                                placeholder="Enter amount" required>
+                        </div>
+
+                        <!-- Track Recurring Price -->
+                        <label class="checkbox-container">
+                            <input type="checkbox" id="track-price" onchange="togglePriceTracking()">
+                            <span class="custom-checkbox"></span>
+                            Track inflation / shrinkflation
+                        </label>
+
+                        <div id="price-tracking-fields" class="collapsible-section">
+                            <div class="form-group">
+                                <label for="existing-products">Select Existing Product</label>
+                                <select id="existing-products" class="input-control" onchange="handleProductSelect()">
+                                    <option value="">-- Add New Product --</option>
+                                </select>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="product-name">Product Name</label>
+                                <input type="text" id="product-name" class="input-control"
+                                    placeholder="e.g. Amul Gold Milk">
+                            </div>
+
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="product-quantity">Quantity</label>
+                                    <input type="number" step="any" id="product-quantity" class="input-control"
+                                        placeholder="e.g. 1, 500">
+                                </div>
+                                <div class="form-group">
+                                    <label for="product-unit">Unit</label>
+                                    <input type="text" id="product-unit" class="input-control"
+                                        placeholder="e.g. litre, kg, gram">
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="product-shop">Shop / Provider Name</label>
+                                <input type="text" id="product-shop" class="input-control"
+                                    placeholder="e.g. Reliance Fresh">
+                            </div>
+                        </div>
+
+                        <div style="display: flex; gap: 0.75rem; margin-top: 1.5rem;">
+                            <button type="button" id="cancel-edit-btn" class="btn btn-secondary" style="display: none; flex: 1;"
+                                onclick="resetForm()">Cancel</button>
+                            <button type="submit" class="btn" id="submit-btn" style="flex: 1;">Save Expense</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- VIEW: DELETE EXPENSE (Choice 5: Delete Expense) -->
+            <div id="view-delete-expense" class="page-view">
+                <h1>2. Delete Expense</h1>
+                <div class="glass-card" style="max-width: 600px; margin: 0 auto 2rem;">
+                    <h2 class="card-title" style="color: var(--accent-rose);">
+                        <i class="fa-solid fa-trash-can"></i> Delete Expense by ID
+                    </h2>
+
+                    <form id="delete-expense-form" onsubmit="handleDirectDelete(event)">
+                        <div class="form-group">
+                            <label for="delete-expense-id">Expense ID</label>
+                            <input type="number" id="delete-expense-id" class="input-control" min="1"
+                                placeholder="Enter Expense ID to delete (e.g. 1)" required>
+                        </div>
+                        <button type="submit" class="btn" style="background: linear-gradient(135deg, var(--accent-rose), #e11d48); width: 100%;">
+                            <i class="fa-solid fa-trash-can"></i> Delete Expense
+                        </button>
+                    </form>
+                </div>
+
+                <div class="glass-card history-card">
+                    <h2 class="card-title">
+                        <i class="fa-solid fa-list-check"></i> Manage & Delete Records
+                    </h2>
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Date</th>
+                                    <th>Category</th>
+                                    <th>Description</th>
+                                    <th>Shop Name</th>
+                                    <th>Amount</th>
+                                    <th style="text-align: right;">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="delete-table-body">
+                                <!-- Injected dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW: VIEW & SEARCH HISTORY (Choice 2: View / Choice 3: Search / Choice 5: Delete / Choice 6: Update) -->
+            <div id="view-history" class="page-view">
+                <h1>3. View & Search Expenses</h1>
+                <div class="glass-card history-card">
+                    <h2 class="card-title">
+                        <i class="fa-solid fa-clock-rotate-left"></i> 2 & 3. View & Search Expenses
+                    </h2>
+
+                    <div class="history-controls">
+                        <div class="search-box">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <input type="text" id="search-input" class="input-control"
+                                placeholder="Search by category or description (Choice 3)..."
+                                oninput="filterExpenses()">
+                        </div>
+                        <div class="filter-tabs" id="category-tabs">
+                            <!-- Filter buttons injected dynamically -->
+                        </div>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Date</th>
+                                    <th>Category</th>
+                                    <th>Description</th>
+                                    <th>Shop Name</th>
+                                    <th>Amount</th>
+                                    <th>Inflation Track</th>
+                                    <th style="text-align: right;">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="expenses-table-body">
+                                <tr>
+                                    <td colspan="8"
+                                        style="text-align: center; color: var(--text-secondary); padding: 3rem 0;">
+                                        <i class="fa-solid fa-spinner fa-spin"
+                                            style="font-size: 1.5rem; margin-bottom: 0.5rem; display: block;"></i>
+                                        Loading expenses...
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW: CATEGORY WISE REPORT (Choice 8: Category wise Report) -->
+            <div id="view-category-report" class="page-view">
+                <h1>3. Category wise Report</h1>
+                <div class="glass-card" style="max-width: 800px;">
+                    <h2 class="card-title">
+                        <i class="fa-solid fa-chart-pie"></i> 8. Category wise Report
+                    </h2>
+
+                    <p style="color: var(--text-secondary); margin-bottom: 1.5rem;">
+                        This shows cumulative spending breakdown across all categories recorded in full history.
+                    </p>
+
+                    <div id="category-report-full-container">
+                        <!-- Full history category bar charts injected dynamically -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW: MONTHLY REPORT (Choice 9: Monthly Report) -->
+            <div id="view-monthly-report" class="page-view">
+                <h1>4. Monthly Report</h1>
+                <div class="glass-card" style="max-width: 800px;">
+                    <h2 class="card-title">
+                        <i class="fa-solid fa-calendar-check"></i> 9. Monthly Report
+                    </h2>
+
+                    <p style="color: var(--text-secondary); margin-bottom: 1.5rem;">
+                        Select a specific month and year to run a detailed category spending breakdown.
+                    </p>
+
+                    <div class="report-filter-bar">
+                        <span style="font-weight: 600; color: var(--text-primary);"><i class="fa-solid fa-filter"></i>
+                            Select Month/Year:</span>
+                        <select id="report-month" class="input-control" style="width: auto; display: inline-block;"
+                            onchange="calculateMonthlyCategoryReport()">
+                            <option value="01">01 - January</option>
+                            <option value="02">02 - February</option>
+                            <option value="03">03 - March</option>
+                            <option value="04">04 - April</option>
+                            <option value="05">05 - May</option>
+                            <option value="06">06 - June</option>
+                            <option value="07">07 - July</option>
+                            <option value="08">08 - August</option>
+                            <option value="09">09 - September</option>
+                            <option value="10">10 - October</option>
+                            <option value="11">11 - November</option>
+                            <option value="12">12 - December</option>
+                        </select>
+                        <select id="report-year" class="input-control" style="width: auto; display: inline-block;"
+                            onchange="calculateMonthlyCategoryReport()">
+                            <!-- Generated dynamically -->
+                        </select>
+                        <div style="margin-left: auto; font-weight: 600; color: var(--accent-purple); font-size: 1.1rem;"
+                            id="filtered-report-total">
+                            Monthly Total: ₹0.00
+                        </div>
+                    </div>
+
+                    <div id="category-report-monthly-container">
+                        <!-- Custom monthly report category bar charts injected dynamically -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW: MONTHLY COMPARISON (Choice 10: Comparison Expansion) -->
+            <div id="view-comparison" class="page-view">
+                <h1>5. Monthly Comparison</h1>
+                <div class="glass-card" style="max-width: 800px;">
+                    <h2 class="card-title">
+                        <i class="fa-solid fa-scale-unbalanced-flip"></i> 10. Monthly Comparison
+                        <span id="comparison-indicator" style="margin-left: auto;"></span>
+                    </h2>
+
+                    <p style="color: var(--text-secondary); margin-bottom: 1.5rem;">
+                        Compares current month total spending against the previous month, complete with advice and
+                        alerts.
+                    </p>
+
+                    <div id="comparison-stats">
+                        <p style="color: var(--text-secondary); text-align: center; padding: 2rem 0;">No comparison data
+                            available.</p>
+                    </div>
+
+                    <div class="suggestion-box" id="suggestion-container" style="display: none;">
+                        <i class="fa-solid fa-lightbulb"></i>
+                        <span id="suggestion-text"></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW: BORROWED (Borrow Management Option 1) -->
+            <div id="view-borrowed" class="page-view">
+                <h1>Borrow Management: 1. Borrowed</h1>
+                <div class="glass-card" style="max-width: 600px; margin: 0 auto 2rem;">
+                    <h2 class="card-title" style="color: var(--accent-rose);">
+                        <i class="fa-solid fa-hand-holding-dollar"></i> Record Borrowed Money
+                    </h2>
+
+                    <form id="borrowed-form" onsubmit="handleBorrowSubmit(event, 'borrowed')">
+                        <div class="form-group">
+                            <label for="borrowed-person">Person / Lender Name</label>
+                            <input type="text" id="borrowed-person" class="input-control" placeholder="e.g. Rahul, Bank" required>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="borrowed-amount">Amount (₹)</label>
+                                <input type="number" step="any" id="borrowed-amount" class="input-control" min="1" placeholder="Enter amount" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="borrowed-date">Date</label>
+                                <input type="date" id="borrowed-date" class="input-control" required>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="borrowed-note">Note / Purpose</label>
+                            <input type="text" id="borrowed-note" class="input-control" placeholder="e.g. Emergency medical expense">
+                        </div>
+                        <button type="submit" class="btn" style="background: linear-gradient(135deg, var(--accent-rose), #e11d48); width: 100%;">
+                            <i class="fa-solid fa-plus"></i> Save Borrowed Entry
+                        </button>
+                    </form>
+                </div>
+
+                <div class="glass-card history-card">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+                        <h2 class="card-title" style="margin-bottom: 0;">
+                            <i class="fa-solid fa-list-ul"></i> Borrowed Records (Money You Owe)
+                        </h2>
+                        <div style="font-weight: 700; color: var(--accent-rose); font-size: 1.1rem;" id="total-borrowed-summary">
+                            Total Borrowed: ₹0.00
+                        </div>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Date</th>
+                                    <th>Lender / Person</th>
+                                    <th>Note</th>
+                                    <th>Amount</th>
+                                    <th>Status</th>
+                                    <th style="text-align: right;">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="borrowed-table-body">
+                                <!-- Injected dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW: LEND (Borrow Management Option 2) -->
+            <div id="view-lend" class="page-view">
+                <h1>Borrow Management: 2. Lend</h1>
+                <div class="glass-card" style="max-width: 600px; margin: 0 auto 2rem;">
+                    <h2 class="card-title" style="color: var(--accent-emerald);">
+                        <i class="fa-solid fa-hand-holding-hand"></i> Record Money Lended
+                    </h2>
+
+                    <form id="lend-form" onsubmit="handleBorrowSubmit(event, 'lend')">
+                        <div class="form-group">
+                            <label for="lend-person">Borrower / Person Name</label>
+                            <input type="text" id="lend-person" class="input-control" placeholder="e.g. Suresh, Friend" required>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="lend-amount">Amount (₹)</label>
+                                <input type="number" step="any" id="lend-amount" class="input-control" min="1" placeholder="Enter amount" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="lend-date">Date</label>
+                                <input type="date" id="lend-date" class="input-control" required>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="lend-note">Note / Purpose</label>
+                            <input type="text" id="lend-note" class="input-control" placeholder="e.g. Personal loan for trip">
+                        </div>
+                        <button type="submit" class="btn" style="background: linear-gradient(135deg, var(--accent-emerald), #059669); width: 100%;">
+                            <i class="fa-solid fa-plus"></i> Save Lend Entry
+                        </button>
+                    </form>
+                </div>
+
+                <div class="glass-card history-card">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+                        <h2 class="card-title" style="margin-bottom: 0;">
+                            <i class="fa-solid fa-list-ul"></i> Lend Records (Money Owed To You)
+                        </h2>
+                        <div style="font-weight: 700; color: var(--accent-emerald); font-size: 1.1rem;" id="total-lend-summary">
+                            Total Lended: ₹0.00
+                        </div>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Date</th>
+                                    <th>Borrower / Person</th>
+                                    <th>Note</th>
+                                    <th>Amount</th>
+                                    <th>Status</th>
+                                    <th style="text-align: right;">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="lend-table-body">
+                                <!-- Injected dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW: UPDATE BORROW / LEND STATUS (Borrow Management Option 3) -->
+            <div id="view-update-borrow" class="page-view">
+                <h1>Borrow Management: 3. Update Status</h1>
+
+                <div class="glass-card" style="max-width: 650px; margin: 0 auto 2rem;">
+                    <h2 class="card-title" style="color: var(--accent-purple);">
+                        <i class="fa-solid fa-pen-to-square"></i> Search & Update Status (Pending / Complete)
+                    </h2>
+
+                    <div class="form-group">
+                        <label for="update-borrow-search">Search Record by ID or Person Name</label>
+                        <div class="search-box">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <input type="text" id="update-borrow-search" class="input-control"
+                                placeholder="Enter ID (e.g. 1) or Person Name (e.g. Rahul)..."
+                                oninput="searchUpdateBorrowRecords()">
+                        </div>
+                    </div>
+
+                    <!-- Selected Record Editor -->
+                    <div id="update-borrow-editor" style="display: none; background: rgba(255,255,255,0.03); border: 1px solid var(--glass-border); padding: 1.25rem; border-radius: 14px; margin-top: 1rem;">
+                        <input type="hidden" id="edit-borrow-id">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                            <div>
+                                <span id="edit-borrow-type-badge" class="badge"></span>
+                                <strong id="edit-borrow-person" style="font-size: 1.1rem; margin-left: 8px; color: white;"></strong>
+                            </div>
+                            <span id="edit-borrow-amount" style="font-weight: 800; font-size: 1.15rem;"></span>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="edit-borrow-status-select">Select New Status</label>
+                            <select id="edit-borrow-status-select" class="input-control">
+                                <option value="Pending">Pending</option>
+                                <option value="Complete">Complete (Settled)</option>
+                            </select>
+                        </div>
+
+                        <button class="btn" onclick="saveBorrowStatusUpdate()" style="width: 100%;">
+                            <i class="fa-solid fa-floppy-disk"></i> Save Status Update
+                        </button>
+                    </div>
+                </div>
+
+                <div class="glass-card history-card">
+                    <h2 class="card-title">
+                        <i class="fa-solid fa-list-check"></i> Matching Records
+                    </h2>
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Type</th>
+                                    <th>Person</th>
+                                    <th>Date</th>
+                                    <th>Amount</th>
+                                    <th>Current Status</th>
+                                    <th style="text-align: right;">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="update-borrow-table-body">
+                                <!-- Injected dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- Notification Toasts -->
+    <div class="toast-container" id="toast-container"></div>
+
+    <!-- Alert / Inflation Report Modal -->
+    <div class="modal" id="insight-modal">
+        <div class="modal-content">
+            <button class="close-modal" onclick="closeModal('insight-modal')">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <div class="alert-card" id="insight-modal-body">
+                <!-- Injected dynamically -->
+            </div>
+            <button class="btn" style="margin-top: 1rem;" onclick="closeModal('insight-modal')">Acknowledge</button>
+        </div>
+    </div>
+
+    <!-- Quick Add Expense Modal -->
+    <div class="modal" id="quick-add-modal">
+        <div class="modal-content" style="max-width: 520px;">
+            <button class="close-modal" onclick="closeModal('quick-add-modal')">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <h2 class="card-title" style="margin-bottom: 1.25rem;">
+                <i class="fa-solid fa-bolt" style="color: var(--accent-amber);"></i> Quick Add Expense
+            </h2>
+            <form id="quick-expense-form" onsubmit="handleQuickFormSubmit(event)">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="quick-expense-date">Date</label>
+                        <input type="date" id="quick-expense-date" class="input-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="quick-expense-amount">Amount (₹)</label>
+                        <input type="number" id="quick-expense-amount" class="input-control" min="1" placeholder="Amount" required>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="quick-expense-category">Category</label>
+                    <input type="text" id="quick-expense-category" class="input-control"
+                        placeholder="e.g. Groceries, Food" list="categories-list" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="quick-expense-description">Description</label>
+                    <input type="text" id="quick-expense-description" class="input-control"
+                        placeholder="e.g. Snacks, Petrol" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="quick-expense-shop">Shop / Provider (Optional)</label>
+                    <input type="text" id="quick-expense-shop" class="input-control"
+                        placeholder="e.g. Local Shop, Supermarket">
+                </div>
+
+                <button type="submit" class="btn" style="width: 100%; margin-top: 0.5rem; background: linear-gradient(135deg, var(--accent-purple), #7c3aed);">
+                    <i class="fa-solid fa-plus"></i> Save Expense
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <script src="{% static 'script.js' %}?v=1.2"></script>
+</body>
+
+</html>
