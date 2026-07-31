@@ -155,7 +155,7 @@ function resetPriceTrackingFields() {
 
 async function fetchProducts() {
     try {
-        const res = await fetch(`${API_URL}/api/products`);
+        const res = await fetch(`${API_URL}/api/products/`);
         if (res.ok) {
             allProducts = await res.json();
             const select = document.getElementById("existing-products");
@@ -196,9 +196,9 @@ function handleProductSelect() {
 async function fetchData() {
     try {
         const [expRes, repRes, borRes] = await Promise.all([
-            fetch(`${API_URL}/api/expenses`),
-            fetch(`${API_URL}/api/reports`),
-            fetch(`${API_URL}/api/borrows`)
+            fetch(`${API_URL}/api/expenses/`),
+            fetch(`${API_URL}/api/reports/`),
+            fetch(`${API_URL}/api/borrows/`)
         ]);
 
         if (expRes.ok && repRes.ok && borRes.ok) {
@@ -365,7 +365,7 @@ async function handleBorrowSubmit(e, type) {
     };
 
     try {
-        const res = await fetch(`${API_URL}/api/borrows`, {
+        const res = await fetch(`${API_URL}/api/borrows/`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(payload)
@@ -392,7 +392,7 @@ async function toggleBorrowStatus(id) {
 
     const newStatus = item.Status === "Settled" ? "Pending" : "Settled";
     try {
-        const res = await fetch(`${API_URL}/api/borrows/${id}`, {
+        const res = await fetch(`${API_URL}/api/borrows/${id}/`, {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ Status: newStatus })
@@ -414,7 +414,7 @@ async function deleteBorrow(id) {
     if (!confirm(`Are you sure you want to delete borrow record #${id}?`)) return;
 
     try {
-        const res = await fetch(`${API_URL}/api/borrows/${id}`, {
+        const res = await fetch(`${API_URL}/api/borrows/${id}/`, {
             method: "DELETE"
         });
 
@@ -884,7 +884,7 @@ async function handleQuickFormSubmit(e) {
     };
 
     try {
-        const res = await fetch(`${API_URL}/api/expenses`, {
+        const res = await fetch(`${API_URL}/api/expenses/`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(payload)
@@ -935,13 +935,13 @@ async function handleFormSubmit(e) {
     try {
         let res;
         if (editId) {
-            res = await fetch(`${API_URL}/api/expenses/${editId}`, {
+            res = await fetch(`${API_URL}/api/expenses/${editId}/`, {
                 method: "PUT",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(payload)
             });
         } else {
-            res = await fetch(`${API_URL}/api/expenses`, {
+            res = await fetch(`${API_URL}/api/expenses/`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(payload)
@@ -1159,7 +1159,7 @@ async function deleteExpense(id) {
     if (!confirm(`Are you sure you want to delete expense #${id}?`)) return;
 
     try {
-        const res = await fetch(`${API_URL}/api/expenses/${id}`, {
+        const res = await fetch(`${API_URL}/api/expenses/${id}/`, {
             method: "DELETE"
         });
 
