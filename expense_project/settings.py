@@ -136,4 +136,30 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
+LOGIN_URL = '/login/'
+LOGIN_REDIRECT_URL = '/'
+LOGOUT_REDIRECT_URL = '/login/'
+
+# Google Client ID for OAuth login
+GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '276509242816-3nfl9jsqsifmvtghqs8vjo9kh09vh31l.apps.googleusercontent.com')
+
+# Required for Google Identity Services popup to communicate credential tokens back to the window
+SECURE_CROSS_ORIGIN_OPENER_POLICY = 'same-origin-allow-popups'
+
+# Render Deployment Dynamic Origins Configuration
+RENDER_EXTERNAL_URL = os.environ.get('RENDER_EXTERNAL_URL', '')
+if RENDER_EXTERNAL_URL:
+    # Set trusted CSRF origins to the Render deployment URL
+    CSRF_TRUSTED_ORIGINS = [RENDER_EXTERNAL_URL]
+    
+    # Parse the host to append to ALLOWED_HOSTS dynamically
+    import urllib.parse
+    parsed = urllib.parse.urlparse(RENDER_EXTERNAL_URL)
+    if parsed.hostname and parsed.hostname not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(parsed.hostname)
+else:
+    CSRF_TRUSTED_ORIGINS = ['http://127.0.0.1:8000', 'http://localhost:8000', 'http://localhost']
+
+
+
 

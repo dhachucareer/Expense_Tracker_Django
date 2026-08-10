@@ -1,13 +1,18 @@
 import json
 from datetime import datetime
-from django.shortcuts import render
+from django.shortcuts import render, redirect
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.db.models import Max, Min, Sum, Avg
 from django.conf import settings
+from django.contrib.auth import login as django_login, logout as django_logout
+from django.contrib.auth.models import User
+from django.contrib.auth.decorators import login_required
 import os
+import urllib.request
 
 from .models import Expense, Borrow
+
 
 
 
@@ -19,7 +24,7 @@ def get_inflation_status(current_expense):
         return None
 
     # Get the latest previous expense for this product and shop (excluding current one if saved)
-    query = Expense.objects.filter(product_id=product_id, shop__iexact=shop)
+    query = Expense.objects.filter(user=current_expense.user, product_id=product_id, shop__iexact=shop)
     if current_expense.id:
         query = query.exclude(id=current_expense.id)
     
@@ -115,14 +120,23 @@ def serialize_borrow(b):
         "Note": b.note or ""
     }
 
+def api_login_required(view_func):
+    def _wrapped_view(request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return JsonResponse({"error": "Unauthorized"}, status=401)
+        return view_func(request, *args, **kwargs)
+    return _wrapped_view
+
 # Renders main frontend
+@login_required
 def index_view(request):
     return render(request, 'tracker/index.html')
 
 @csrf_exempt
+@api_login_required
 def api_expenses(request):
     if request.method == 'GET':
-        expenses = Expense.objects.all().order_by('id')
+        expenses = Expense.objects.filter(user=request.user).order_by('id')
         return JsonResponse([serialize_expense(e) for e in expenses], safe=False)
 
     elif request.method == 'POST':
@@ -145,6 +159,7 @@ def api_expenses(request):
                 date_val = datetime.now().date()
 
         expense = Expense(
+            user=request.user,
             date=date_val,
             category=data.get("Category", "General"),
             description=data.get("Description", ""),
@@ -162,7 +177,7 @@ def api_expenses(request):
 
             if not product_id:
                 # Generate new product ID
-                max_pid = Expense.objects.aggregate(Max('product_id'))['product_id__max'] or 0
+                max_pid = Expense.objects.filter(user=request.user).aggregate(Max('product_id'))['product_id__max'] or 0
                 product_id = max_pid + 1
 
             expense.product_id = int(product_id)
@@ -183,9 +198,10 @@ def api_expenses(request):
         }, status=201)
 
 @csrf_exempt
+@api_login_required
 def api_expense_detail(request, pk):
     try:
-        expense = Expense.objects.get(pk=pk)
+        expense = Expense.objects.get(pk=pk, user=request.user)
     except Expense.DoesNotExist:
         return JsonResponse({"error": "Expense ID not found"}, status=404)
 
@@ -235,9 +251,10 @@ def api_expense_detail(request, pk):
         return JsonResponse({"success": True})
 
 @csrf_exempt
+@api_login_required
 def api_borrows(request):
     if request.method == 'GET':
-        borrows = Borrow.objects.all().order_by('id')
+        borrows = Borrow.objects.filter(user=request.user).order_by('id')
         return JsonResponse([serialize_borrow(b) for b in borrows], safe=False)
 
     elif request.method == 'POST':
@@ -260,6 +277,7 @@ def api_borrows(request):
                 date_val = datetime.now().date()
 
         borrow = Borrow.objects.create(
+            user=request.user,
             borrow_type=data.get("Type", "borrowed"),
             person=data.get("Person", "").strip(),
             amount=float(data.get("Amount", 0)),
@@ -270,9 +288,10 @@ def api_borrows(request):
         return JsonResponse({"success": True, "borrow": serialize_borrow(borrow)}, status=201)
 
 @csrf_exempt
+@api_login_required
 def api_borrow_detail(request, pk):
     try:
-        borrow = Borrow.objects.get(pk=pk)
+        borrow = Borrow.objects.get(pk=pk, user=request.user)
     except Borrow.DoesNotExist:
         return JsonResponse({"error": "Borrow ID not found"}, status=404)
 
@@ -298,8 +317,9 @@ def api_borrow_detail(request, pk):
         borrow.delete()
         return JsonResponse({"success": True})
 
+@api_login_required
 def api_reports(request):
-    expenses = Expense.objects.all()
+    expenses = Expense.objects.filter(user=request.user)
     if not expenses.exists():
         return JsonResponse({
             "analytics": {
@@ -344,15 +364,15 @@ def api_reports(request):
     else:
         prev_month, prev_year = curr_month - 1, curr_year
 
-    curr_total = Expense.objects.filter(date__month=curr_month, date__year=curr_year).aggregate(Sum('amount'))['amount__sum'] or 0
-    prev_total = Expense.objects.filter(date__month=prev_month, date__year=prev_year).aggregate(Sum('amount'))['amount__sum'] or 0
+    curr_total = Expense.objects.filter(user=request.user, date__month=curr_month, date__year=curr_year).aggregate(Sum('amount'))['amount__sum'] or 0
+    prev_total = Expense.objects.filter(user=request.user, date__month=prev_month, date__year=prev_year).aggregate(Sum('amount'))['amount__sum'] or 0
 
     curr_cats = {}
-    for cat_data in Expense.objects.filter(date__month=curr_month, date__year=curr_year).values('category').annotate(total=Sum('amount')):
+    for cat_data in Expense.objects.filter(user=request.user, date__month=curr_month, date__year=curr_year).values('category').annotate(total=Sum('amount')):
         curr_cats[cat_data['category']] = cat_data['total']
 
     prev_cats = {}
-    for cat_data in Expense.objects.filter(date__month=prev_month, date__year=prev_year).values('category').annotate(total=Sum('amount')):
+    for cat_data in Expense.objects.filter(user=request.user, date__month=prev_month, date__year=prev_year).values('category').annotate(total=Sum('amount')):
         prev_cats[cat_data['category']] = cat_data['total']
 
     diff = curr_total - prev_total
@@ -396,11 +416,12 @@ def api_reports(request):
         "comparison": comparison
     })
 
+@api_login_required
 def api_products(request):
     seen = set()
     products = []
     # Fetch unique products
-    for e in Expense.objects.filter(product_id__isnull=False).order_by('product_id'):
+    for e in Expense.objects.filter(user=request.user, product_id__isnull=False).order_by('product_id'):
         if e.product_id not in seen:
             seen.add(e.product_id)
             products.append({
@@ -409,3 +430,131 @@ def api_products(request):
                 "Unit": e.unit
             })
     return JsonResponse(products, safe=False)
+
+# AUTHENTICATION VIEWS
+
+def login_view(request):
+    if request.user.is_authenticated:
+        return redirect('/')
+    context = {
+        'google_client_id': getattr(settings, 'GOOGLE_CLIENT_ID', ''),
+        'allow_demo_login': getattr(settings, 'ALLOW_DEMO_LOGIN', False),
+    }
+    return render(request, 'tracker/login.html', context)
+
+def logout_view(request):
+    django_logout(request)
+    return redirect('/login/')
+
+@csrf_exempt
+def google_auth_api(request):
+    if request.method != 'POST':
+        return JsonResponse({"error": "Method not allowed"}, status=405)
+    try:
+        data = json.loads(request.body.decode('utf-8'))
+        credential = data.get("credential")
+    except Exception:
+        return JsonResponse({"error": "Invalid request body"}, status=400)
+        
+    if not credential:
+        return JsonResponse({"error": "Missing credential"}, status=400)
+        
+    # Verify token by sending a request to google API tokeninfo
+    try:
+        url = f"https://oauth2.googleapis.com/tokeninfo?id_token={credential}"
+        req = urllib.request.Request(url, method='GET')
+        with urllib.request.urlopen(req, timeout=5) as response:
+            res_data = json.loads(response.read().decode('utf-8'))
+            
+        client_id = getattr(settings, 'GOOGLE_CLIENT_ID', '')
+        if client_id and res_data.get('aud') != client_id:
+            return JsonResponse({"error": "Audience mismatch"}, status=400)
+            
+        email = res_data.get('email')
+        if not email:
+            return JsonResponse({"error": "Email not found in token"}, status=400)
+            
+        first_name = res_data.get('given_name', '')
+        last_name = res_data.get('family_name', '')
+        username = email.split('@')[0]
+        
+        base_username = username
+        counter = 1
+        while User.objects.filter(username=username).exists():
+            existing_user = User.objects.filter(username=username).first()
+            if existing_user and existing_user.email == email:
+                break
+            username = f"{base_username}{counter}"
+            counter += 1
+            
+        user, created = User.objects.get_or_create(email=email, defaults={
+            'username': username,
+            'first_name': first_name,
+            'last_name': last_name
+        })
+        
+        django_login(request, user)
+        return JsonResponse({"success": True, "user": {"email": user.email, "username": user.username}})
+    except Exception as e:
+        return JsonResponse({"error": f"Authentication failed: {str(e)}"}, status=400)
+
+@csrf_exempt
+def email_login_api(request):
+    if request.method != 'POST':
+        return JsonResponse({"error": "Method not allowed"}, status=405)
+    try:
+        data = json.loads(request.body.decode('utf-8'))
+        email = data.get("email", "").strip()
+        password = data.get("password", "")
+    except Exception:
+        return JsonResponse({"error": "Invalid request body"}, status=400)
+
+    if not email or not password:
+        return JsonResponse({"error": "Email and password are required"}, status=400)
+
+    try:
+        user = User.objects.get(email=email)
+    except User.DoesNotExist:
+        return JsonResponse({"error": "No user found with this email. Please sign up first."}, status=400)
+
+    from django.contrib.auth import authenticate
+    authenticated_user = authenticate(username=user.username, password=password)
+    if authenticated_user is not None:
+        django_login(request, authenticated_user)
+        return JsonResponse({"success": True, "user": {"email": authenticated_user.email, "username": authenticated_user.username}})
+    else:
+        return JsonResponse({"error": "Invalid password"}, status=400)
+
+@csrf_exempt
+def email_register_api(request):
+    if request.method != 'POST':
+        return JsonResponse({"error": "Method not allowed"}, status=405)
+    try:
+        data = json.loads(request.body.decode('utf-8'))
+        email = data.get("email", "").strip()
+        password = data.get("password", "")
+        username = data.get("username", "").strip()
+    except Exception:
+        return JsonResponse({"error": "Invalid request body"}, status=400)
+
+    if not email or not password:
+        return JsonResponse({"error": "Email and password are required"}, status=400)
+
+    if not username:
+        username = email.split('@')[0]
+
+    if User.objects.filter(email=email).exists():
+        return JsonResponse({"error": "User with this email already exists"}, status=400)
+
+    # Ensure username is unique
+    base_username = username
+    counter = 1
+    while User.objects.filter(username=username).exists():
+        username = f"{base_username}{counter}"
+        counter += 1
+
+    user = User.objects.create_user(username=username, email=email, password=password)
+    django_login(request, user)
+    return JsonResponse({"success": True, "user": {"email": user.email, "username": user.username}})
+
+

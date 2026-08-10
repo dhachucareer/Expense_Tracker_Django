@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Expense Tracker</title>
+    <!-- Google Fonts: Outfit -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Google Identity Services client library -->
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    
+    <style>
+        :root {
+            --bg-gradient: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #311042 100%);
+            --glass-bg: rgba(255, 255, 255, 0.03);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --glass-highlight: rgba(255, 255, 255, 0.12);
+            --accent-primary: #818cf8;
+            --accent-hover: #4f46e5;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --danger: #ef4444;
+            --success: #10b981;
+            --font-main: 'Outfit', sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: var(--font-main);
+            background: var(--bg-gradient);
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow-x: hidden;
+            position: relative;
+            padding: 24px;
+        }
+
+        /* Ambient Glow Blobs */
+        .ambient-glow {
+            position: absolute;
+            width: 450px;
+            height: 450px;
+            border-radius: 50%;
+            filter: blur(130px);
+            opacity: 0.15;
+            z-index: 0;
+            pointer-events: none;
+            animation: float 14s ease-in-out infinite alternate;
+        }
+
+        .glow-1 {
+            background: #a855f7;
+            top: -120px;
+            left: -120px;
+        }
+
+        .glow-2 {
+            background: #3b82f6;
+            bottom: -160px;
+            right: -120px;
+            animation-delay: -7s;
+        }
+
+        @keyframes float {
+            0% { transform: translate(0, 0) scale(1); }
+            100% { transform: translate(60px, 40px) scale(1.15); }
+        }
+
+        /* Login Card */
+        .login-card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(25px);
+            -webkit-backdrop-filter: blur(25px);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            padding: 40px 32px;
+            width: 100%;
+            max-width: 410px;
+            z-index: 1;
+            box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.6);
+            transition: transform 0.3s ease, border-color 0.3s ease;
+        }
+
+        .login-card:hover {
+            border-color: var(--glass-highlight);
+        }
+
+        /* Brand & Header */
+        .brand-icon {
+            background: linear-gradient(135deg, #a855f7, #3b82f6);
+            width: 52px;
+            height: 52px;
+            border-radius: 12px;
+            margin: 0 auto 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 8px 24px rgba(168, 85, 247, 0.35);
+        }
+
+        .brand-icon i {
+            font-size: 24px;
+            color: #ffffff;
+        }
+
+        .login-title {
+            font-size: 26px;
+            font-weight: 700;
+            margin-bottom: 6px;
+            letter-spacing: -0.5px;
+            background: linear-gradient(to right, #ffffff, #e2e8f0);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .login-subtitle {
+            font-size: 14px;
+            color: var(--text-secondary);
+            margin-bottom: 28px;
+            font-weight: 400;
+        }
+
+        /* Notification Toast */
+        .toast {
+            margin-bottom: 20px;
+            padding: 10px 14px;
+            border-radius: 10px;
+            font-size: 13px;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            border: 1px solid transparent;
+            animation: slideIn 0.3s ease;
+        }
+
+        .toast.error {
+            background: rgba(239, 68, 68, 0.1);
+            border-color: rgba(239, 68, 68, 0.15);
+            color: #fca5a5;
+            display: flex;
+        }
+
+        .toast.success {
+            background: rgba(16, 185, 129, 0.1);
+            border-color: rgba(16, 185, 129, 0.15);
+            color: #a7f3d0;
+            display: flex;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Pill Segmented Control / Tabs */
+        .tabs-header {
+            display: flex;
+            background: rgba(255, 255, 255, 0.04);
+            border-radius: 30px;
+            padding: 4px;
+            margin-bottom: 24px;
+            border: 1px solid var(--glass-border);
+        }
+
+        .tab-btn {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            padding: 9px 12px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            border-radius: 20px;
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            font-family: var(--font-main);
+        }
+
+        .tab-btn.active {
+            background: #ffffff;
+            color: #0f172a;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
+
+        /* Auth Form */
+        .auth-form {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            text-align: left;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .label-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .input-group label {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .forgot-link {
+            font-size: 11px;
+            color: var(--accent-primary);
+            text-decoration: none;
+            font-weight: 500;
+            transition: color 0.2s;
+        }
+
+        .forgot-link:hover {
+            color: #a5b4fc;
+        }
+
+        /* Input Icon Wrapper */
+        .input-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .input-wrapper i.field-icon {
+            position: absolute;
+            left: 14px;
+            color: var(--text-secondary);
+            font-size: 14px;
+            pointer-events: none;
+        }
+
+        .input-field {
+            width: 100%;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--glass-border);
+            border-radius: 12px;
+            padding: 11px 16px 11px 40px;
+            color: var(--text-primary);
+            font-size: 14px;
+            outline: none;
+            font-family: var(--font-main);
+            transition: border-color 0.25s, background-color 0.25s, box-shadow 0.25s;
+        }
+
+        .input-field:focus {
+            border-color: var(--accent-primary);
+            background: rgba(255, 255, 255, 0.07);
+            box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.15);
+        }
+
+        /* Password Eye Toggle */
+        .password-toggle-btn {
+            position: absolute;
+            right: 14px;
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            font-size: 14px;
+            cursor: pointer;
+            padding: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .password-toggle-btn:hover {
+            color: var(--text-primary);
+        }
+
+        /* Primary Action Button */
+        .submit-btn {
+            background: linear-gradient(135deg, #a855f7, #6366f1);
+            color: #ffffff;
+            border: none;
+            padding: 12px;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            font-family: var(--font-main);
+            transition: opacity 0.2s, transform 0.1s, box-shadow 0.2s;
+            margin-top: 8px;
+            box-shadow: 0 4px 15px rgba(168, 85, 247, 0.2);
+        }
+
+        .submit-btn:hover {
+            opacity: 0.95;
+            box-shadow: 0 4px 20px rgba(168, 85, 247, 0.3);
+        }
+
+        .submit-btn:active {
+            transform: scale(0.98);
+        }
+
+        /* Divider */
+        .divider {
+            display: flex;
+            align-items: center;
+            width: 100%;
+            margin: 24px 0 16px;
+            color: var(--text-secondary);
+            font-size: 10px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+        }
+
+        .divider::before, .divider::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: var(--glass-border);
+        }
+
+        .divider::before { margin-right: 12px; }
+        .divider::after { margin-left: 12px; }
+
+        /* Google button container */
+        .google-btn-container {
+            display: flex;
+            justify-content: center;
+            width: 100%;
+            margin-bottom: 16px;
+        }
+
+        /* Custom Google button overrides for visual consistency */
+        /* Note: For the actual Google iframe client SDK, we configure theme='outline' to render the white button */
+        /* Below is the fallback Google button layout when Google SDK client ID is missing or fails to render */
+        .google-fallback-btn {
+            width: 100%;
+            background: #ffffff;
+            color: #1f2937;
+            border: 1px solid #e5e7eb;
+            padding: 11px 16px;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+            transition: background 0.2s, box-shadow 0.2s, transform 0.1s;
+            font-family: var(--font-main);
+        }
+
+        .google-fallback-btn:hover {
+            background: #f9fafb;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.08);
+        }
+
+        .google-fallback-btn:active {
+            transform: scale(0.98);
+        }
+
+        /* Toggle Link Helper */
+        .toggle-view-text {
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-top: 4px;
+        }
+
+        .toggle-view-text a {
+            color: var(--accent-primary);
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        .toggle-view-text a:hover {
+            text-decoration: underline;
+        }
+
+        /* Footer */
+        .footer-note {
+            margin-top: 24px;
+            font-size: 11px;
+            color: var(--text-secondary);
+            letter-spacing: 0.5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="ambient-glow glow-1"></div>
+    <div class="ambient-glow glow-2"></div>
+
+    <div class="login-card">
+        <!-- Logo (Wallet/Analytics themed icon) -->
+        <div class="brand-icon">
+            <i class="fa-solid fa-wallet"></i>
+        </div>
+
+        <h1 class="login-title">Expense Tracker</h1>
+        <p class="login-subtitle">Manage your expenses smarter.</p>
+
+        <!-- Notification Toast -->
+        <div class="toast" id="login-toast">
+            <span id="toast-message"></span>
+        </div>
+
+        <!-- Tab Controls (Pill Segmented Control) -->
+        <div class="tabs-header">
+            <button class="tab-btn active" id="tab-login" onclick="switchTab('login')">Sign In</button>
+            <button class="tab-btn" id="tab-signup" onclick="switchTab('signup')">Sign Up</button>
+        </div>
+
+        <!-- Auth Form -->
+        <form class="auth-form" id="auth-form" onsubmit="handleAuthSubmit(event)">
+            <!-- Username field (Sign Up only) -->
+            <div class="input-group" id="username-group" style="display: none;">
+                <label for="username">Username</label>
+                <div class="input-wrapper">
+                    <i class="fa-solid fa-user field-icon"></i>
+                    <input type="text" id="username" class="input-field" placeholder="e.g. johndoe">
+                </div>
+            </div>
+
+            <!-- Email field -->
+            <div class="input-group">
+                <label for="email">Email Address</label>
+                <div class="input-wrapper">
+                    <i class="fa-solid fa-envelope field-icon"></i>
+                    <input type="email" id="email" class="input-field" required placeholder="name@example.com">
+                </div>
+            </div>
+
+            <!-- Password field -->
+            <div class="input-group">
+                <div class="label-row">
+                    <label for="password">Password</label>
+                    <a href="#" class="forgot-link" id="forgot-password-link">Forgot password?</a>
+                </div>
+                <div class="input-wrapper">
+                    <i class="fa-solid fa-lock field-icon"></i>
+                    <input type="password" id="password" class="input-field" required placeholder="••••••••">
+                    <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility()">
+                        <i class="fa-regular fa-eye" id="password-eye-icon"></i>
+                    </button>
+                </div>
+            </div>
+
+            <button type="submit" class="submit-btn" id="submit-btn">Sign In</button>
+        </form>
+
+        <div class="divider">or continue with</div>
+
+        <!-- Google Sign-In -->
+        <div class="google-btn-container">
+            {% if google_client_id %}
+            <div id="g_id_onload"
+                 data-client_id="{{ google_client_id }}"
+                 data-context="signin"
+                 data-ux_mode="popup"
+                 data-callback="handleCredentialResponse"
+                 data-auto_prompt="false">
+            </div>
+
+            <div class="g_id_signin"
+                 data-type="standard"
+                 data-shape="rectangular"
+                 data-theme="outline"
+                 data-text="continue_with"
+                 data-size="large"
+                 data-logo_alignment="left"
+                 data-width="340">
+            </div>
+            {% else %}
+            <!-- Fallback Clean White Google Button -->
+            <button class="google-fallback-btn" onclick="showToast('Google ID Not Configured in Settings.', 'error')">
+                <svg viewBox="0 0 24 24" style="width: 18px; height: 18px;">
+                    <path fill="#EA4335" d="M12.24 10.285V14.4h6.887c-.275 1.565-1.88 4.604-6.887 4.604-4.33 0-7.866-3.577-7.866-8s3.536-8 7.866-8c2.46 0 4.105 1.025 5.047 1.926l3.25-3.125C18.429 1.154 15.56 0 12.24 0 5.58 0 0 5.37 0 12s5.58 12 12.24 12c6.96 0 11.57-4.814 11.57-11.79 0-.795-.085-1.4-.19-1.925H12.24z"/>
+                </svg>
+                Continue with Google
+            </button>
+            {% endif %}
+        </div>
+
+        <div class="toggle-view-text">
+            <span id="toggle-helper-text">New here?</span> 
+            <a href="javascript:void(0)" id="toggle-tab-link" onclick="toggleFormTab()">Create an account</a>
+        </div>
+
+        <div class="footer-note">
+            Secure • Private • Powered by Django
+        </div>
+    </div>
+
+    <script>
+        let currentTab = 'login';
+
+        function showToast(message, type) {
+            const toast = document.getElementById('login-toast');
+            const toastMsg = document.getElementById('toast-message');
+            
+            toast.className = 'toast ' + type;
+            toastMsg.innerText = message;
+        }
+
+        // Password Show/Hide toggle
+        function togglePasswordVisibility() {
+            const passwordInput = document.getElementById('password');
+            const eyeIcon = document.getElementById('password-eye-icon');
+            if (passwordInput.type === 'password') {
+                passwordInput.type = 'text';
+                eyeIcon.className = 'fa-regular fa-eye-slash';
+            } else {
+                passwordInput.type = 'password';
+                eyeIcon.className = 'fa-regular fa-eye';
+            }
+        }
+
+        // Switch between tabs
+        function switchTab(tab) {
+            currentTab = tab;
+            
+            const tabLogin = document.getElementById('tab-login');
+            const tabSignup = document.getElementById('tab-signup');
+            const usernameGroup = document.getElementById('username-group');
+            const submitBtn = document.getElementById('submit-btn');
+            const toggleHelperText = document.getElementById('toggle-helper-text');
+            const toggleTabLink = document.getElementById('toggle-tab-link');
+            const forgotLink = document.getElementById('forgot-password-link');
+
+            if (tab === 'login') {
+                tabLogin.classList.add('active');
+                tabSignup.classList.remove('active');
+                usernameGroup.style.display = 'none';
+                document.getElementById('username').removeAttribute('required');
+                submitBtn.innerText = 'Sign In';
+                toggleHelperText.innerText = 'New here?';
+                toggleTabLink.innerText = 'Create an account';
+                forgotLink.style.display = 'inline';
+            } else {
+                tabSignup.classList.add('active');
+                tabLogin.classList.remove('active');
+                usernameGroup.style.display = 'flex';
+                document.getElementById('username').setAttribute('required', 'true');
+                submitBtn.innerText = 'Create Account';
+                toggleHelperText.innerText = 'Have an account?';
+                toggleTabLink.innerText = 'Sign In';
+                forgotLink.style.display = 'none';
+            }
+        }
+
+        // Toggle form tab linked to the bottom helper text
+        function toggleFormTab() {
+            if (currentTab === 'login') {
+                switchTab('signup');
+            } else {
+                switchTab('login');
+            }
+        }
+
+        // Email & Password Auth Submit Handler
+        function handleAuthSubmit(event) {
+            event.preventDefault();
+            
+            const email = document.getElementById('email').value.trim();
+            const password = document.getElementById('password').value;
+            const username = document.getElementById('username').value.trim();
+            
+            const url = currentTab === 'login' ? '/api/auth/login/' : '/api/auth/register/';
+            const payload = currentTab === 'login' ? { email, password } : { email, password, username };
+
+            showToast(currentTab === 'login' ? "Signing in..." : "Creating account...", "success");
+
+            fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(payload)
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    showToast("Successful! Redirecting...", "success");
+                    setTimeout(() => {
+                        window.location.href = '/';
+                    }, 1000);
+                } else {
+                    showToast(data.error || "Authentication failed", "error");
+                }
+            })
+            .catch(err => {
+                console.error("Auth error:", err);
+                showToast("Connection failed.", "error");
+            });
+        }
+
+        // Google Sign-In Callback Handler
+        function handleCredentialResponse(response) {
+            showToast("Authenticating with Google...", "success");
+            
+            fetch('/api/auth/google/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ credential: response.credential })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    showToast("Login successful! Redirecting...", "success");
+                    setTimeout(() => {
+                        window.location.href = '/';
+                    }, 1000);
+                } else {
+                    showToast(data.error || "Authentication failed", "error");
+                }
+            })
+            .catch(err => {
+                console.error("Google Auth error:", err);
+                showToast("Server connection failed.", "error");
+            });
+        }
+    </script>
+</body>
+</html>

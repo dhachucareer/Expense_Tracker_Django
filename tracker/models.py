@@ -1,6 +1,8 @@
 from django.db import models
+from django.contrib.auth.models import User
 
 class Expense(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='expenses')
     date = models.DateField()
     category = models.CharField(max_length=100)
     description = models.CharField(max_length=255)
@@ -12,7 +14,7 @@ class Expense(models.Model):
     unit = models.CharField(max_length=50, blank=True, null=True)
 
     def __str__(self):
-        return f"{self.date} - {self.category} - {self.amount}"
+        return f"{self.user.username} - {self.date} - {self.category} - {self.amount}"
 
 
 class Borrow(models.Model):
@@ -25,6 +27,7 @@ class Borrow(models.Model):
         ('Settled', 'Settled'),
     ]
 
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='borrows')
     borrow_type = models.CharField(max_length=20, choices=TYPE_CHOICES, default='borrowed')
     person = models.CharField(max_length=100)
     amount = models.FloatField()
@@ -33,4 +36,5 @@ class Borrow(models.Model):
     note = models.CharField(max_length=255, blank=True, null=True)
 
     def __str__(self):
-        return f"{self.borrow_type.capitalize()} - {self.person} - {self.amount}"
+        return f"{self.user.username} - {self.borrow_type.capitalize()} - {self.person} - {self.amount}"
+
