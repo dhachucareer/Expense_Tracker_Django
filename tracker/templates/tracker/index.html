@@ -109,7 +109,12 @@
                     </li>
             </ul>
 
-            <div class="user-profile-section" style="margin-top: 2rem; padding: 1rem 0; border-top: 1px solid var(--glass-border); display: flex; flex-direction: column; gap: 0.75rem;">
+            <button class="refresh-btn" onclick="exportExpensesPDF()" style="background: linear-gradient(135deg, var(--accent-rose), #e11d48); border-color: rgba(244, 63, 94, 0.3); margin-top: 1.5rem; width: 100%; flex-shrink: 0;">
+                <i class="fa-solid fa-file-pdf"></i>
+                Export PDF
+            </button>
+
+            <div class="user-profile-section" style="margin-top: auto; padding: 1rem 0; border-top: 1px solid var(--glass-border); display: flex; flex-direction: column; gap: 0.75rem; width: 100%; flex-shrink: 0;">
                 <div style="display: flex; align-items: center; gap: 0.75rem; padding: 0 0.5rem;">
                     <div style="width: 36px; height: 36px; border-radius: 50%; background: linear-gradient(135deg, var(--accent-purple), var(--accent-blue)); display: flex; align-items: center; justify-content: center; font-weight: 700; color: #fff; font-size: 0.9rem; flex-shrink: 0;">
                         {{ request.user.username|slice:":1"|upper }}
@@ -124,11 +129,6 @@
                     <span>Log Out</span>
                 </a>
             </div>
-
-            <button class="refresh-btn" onclick="exportExpensesPDF()" style="background: linear-gradient(135deg, var(--accent-rose), #e11d48); border-color: rgba(244, 63, 94, 0.3); margin-top: 1rem;">
-                <i class="fa-solid fa-file-pdf"></i>
-                Export PDF
-            </button>
         </aside>
 
         <!-- Main Content Area -->
